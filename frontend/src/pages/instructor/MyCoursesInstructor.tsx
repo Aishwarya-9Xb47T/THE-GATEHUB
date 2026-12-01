@@ -42,8 +42,8 @@ export function MyCoursesInstructor() {
       if (res.error) throw new Error(res.error);
       return res.data!;
     },
-    staleTime: 0,
-    refetchOnMount: "always",
+    staleTime: 60 * 1000,
+    placeholderData: (prev) => prev,
   });
 
   const handleTogglePublish = async (courseId: string, currentStatus: string) => {

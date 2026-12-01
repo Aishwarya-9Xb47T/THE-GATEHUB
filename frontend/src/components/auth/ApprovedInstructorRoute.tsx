@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import { useUserStore, isAdminRole, isInstructorApproved } from "@/store/userStore";
 import { Loader2, Clock, AlertTriangle, ArrowLeft, ShieldCheck } from "lucide-react";
@@ -10,9 +10,16 @@ interface ApprovedInstructorRouteProps {
 }
 
 export function ApprovedInstructorRoute({ children }: ApprovedInstructorRouteProps) {
-  const { user, isLoading } = useUserStore();
+  const { user, isLoading, fetchUser } = useUserStore();
   const location = useLocation();
   const navigate = useNavigate();
+
+  // If cached user shows pending/rejected, silently refresh from /api/auth/me in case Super Admin just approved them.
+  useEffect(() => {
+    if (user && user.role === "instructor" && !isInstructorApproved(user)) {
+      void fetchUser();
+    }
+  }, [user?.id, user?.role, user?.instructorApprovalStatus, fetchUser]);
 
   if (isLoading) {
     return (
