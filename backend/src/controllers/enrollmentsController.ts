@@ -333,29 +333,98 @@ export async function updateLectureProgress(req: AuthRequest, res: Response) {
 export async function getInstructorStudents(req: AuthRequest, res: Response) {
   if (!req.user || req.user.role !== "instructor") throw new AppError(403, "Forbidden");
 
-  const enrollments = await prisma.enrollment.findMany({
-    where: { course: { instructorId: req.user.id } },
-    include: {
-      user: { select: { id: true, firstName: true, lastName: true, email: true, avatar: true } },
-      course: {
-        select: {
-          id: true,
-          title: true,
-          thumbnail: true,
-          status: true,
-          averageRating: true,
-          reviewCount: true,
+  const { readStructuredRecord } = await import("../services/productRoutingService.js");
+  const instructorId = req.user.id;
+
+  // Execute all 4 queries in parallel to eliminate per-student N+1 roundtrips
+  const [enrollments, luEnrollments, instructorUniverses, activeCertificates] = await Promise.all([
+    prisma.enrollment.findMany({
+      where: { course: { instructorId } },
+      include: {
+        user: { select: { id: true, firstName: true, lastName: true, email: true, avatar: true } },
+        course: {
+          select: {
+            id: true,
+            title: true,
+            thumbnail: true,
+            status: true,
+            averageRating: true,
+            reviewCount: true,
+          },
+        },
+        progress: true,
+      },
+      orderBy: { enrolledAt: "desc" },
+    }),
+    prisma.learningUniverseEnrollment.findMany({
+      where: { learningUniverse: { instructorId } },
+      include: {
+        user: { select: { id: true, firstName: true, lastName: true, email: true, avatar: true } },
+        learningUniverse: {
+          select: {
+            id: true,
+            title: true,
+            thumbnail: true,
+            status: true,
+            structuredData: true,
+          },
+        },
+        progress: {
+          include: {
+            lessonProgress: {
+              select: { lessonId: true, completed: true },
+            },
+          },
         },
       },
-      progress: true,
-    },
-    orderBy: { enrolledAt: "desc" },
-  });
+      orderBy: { enrolledAt: "desc" },
+    }),
+    prisma.learningUniverse.findMany({
+      where: { instructorId },
+      select: {
+        id: true,
+        structuredData: true,
+        tracks: {
+          select: {
+            modules: {
+              select: {
+                _count: { select: { lessons: true } },
+              },
+            },
+          },
+        },
+      },
+    }),
+    prisma.learningUniverseCertificate.findMany({
+      where: { learningUniverse: { instructorId }, status: "active" },
+      select: { userId: true, learningUniverseId: true },
+    }),
+  ]);
 
-  const { getCanonicalProgressForCourseEnrollment, getCanonicalLuProgressForUser } = await import(
-    "../services/canonicalLuProgress.js"
+  const courseIdToLuId = new Map<string, string>();
+  const luLessonCountMap = new Map<string, number>();
+  for (const u of instructorUniverses) {
+    const sd = readStructuredRecord(u.structuredData);
+    if (typeof sd.linkedCourseId === "string" && sd.linkedCourseId) {
+      courseIdToLuId.set(sd.linkedCourseId, u.id);
+    }
+    let totalLessons = 0;
+    for (const t of u.tracks) {
+      for (const m of t.modules) {
+        totalLessons += m._count.lessons;
+      }
+    }
+    luLessonCountMap.set(u.id, totalLessons);
+  }
+
+  const luEnrollmentMap = new Map<string, (typeof luEnrollments)[number]>();
+  for (const en of luEnrollments) {
+    luEnrollmentMap.set(`${en.learningUniverseId}:${en.userId}`, en);
+  }
+
+  const activeCertKeys = new Set<string>(
+    activeCertificates.map((c) => `${c.userId}:${c.learningUniverseId}`)
   );
-  const { readStructuredRecord } = await import("../services/productRoutingService.js");
 
   const groupedData: Record<string, any> = {};
   const coveredLuUserKeys = new Set<string>();
@@ -374,12 +443,19 @@ export async function getInstructorStudents(req: AuthRequest, res: Response) {
       };
     }
 
-    const luProgress = await getCanonicalProgressForCourseEnrollment(en.user.id, courseId);
-    const progress = luProgress?.percentComplete ?? en.progress?.percent ?? 0;
-    const isCompleted = luProgress?.isCompleted ?? en.isCompleted ?? progress === 100;
-    if (luProgress?.learningUniverseId) {
-      coveredLuUserKeys.add(`${luProgress.learningUniverseId}:${en.user.id}`);
+    const linkedLuId = courseIdToLuId.get(courseId) ?? null;
+    const luEn = linkedLuId ? luEnrollmentMap.get(`${linkedLuId}:${en.user.id}`) : undefined;
+    if (linkedLuId && luEn) {
+      coveredLuUserKeys.add(`${linkedLuId}:${en.user.id}`);
     }
+
+    const luPercent = luEn?.progress?.percentComplete;
+    const progress = luPercent ?? en.progress?.percent ?? 0;
+    const isCompleted = luEn?.isCompleted ?? en.isCompleted ?? progress === 100;
+    const completedLessons = luEn
+      ? (luEn.progress?.lessonProgress.filter((lp) => lp.completed).length ?? 0)
+      : null;
+    const totalLessons = linkedLuId && luEn ? (luLessonCountMap.get(linkedLuId) ?? 0) : null;
 
     groupedData[courseId].students.push({
       id: en.user.id,
@@ -389,35 +465,17 @@ export async function getInstructorStudents(req: AuthRequest, res: Response) {
       enrolledAt: en.enrolledAt,
       progress,
       isCompleted,
-      completedLessons: luProgress?.completedLessons ?? null,
-      totalLessons: luProgress?.totalLessons ?? null,
-      lastAccessed: luProgress?.lastAccessed ?? en.progress?.lastAccessed ?? null,
-      hasCertificate: luProgress?.hasActiveCertificate ?? false,
-      learningUniverseId: luProgress?.learningUniverseId ?? null,
-      progressSource: luProgress ? "learning_universe" : "course",
+      completedLessons,
+      totalLessons,
+      lastAccessed: luEn?.progress?.lastAccessed ?? en.progress?.lastAccessed ?? null,
+      hasCertificate: linkedLuId ? activeCertKeys.has(`${en.user.id}:${linkedLuId}`) : false,
+      learningUniverseId: linkedLuId,
+      progressSource: luEn ? "learning_universe" : "course",
       enrollmentSource: "course",
     });
   }
 
   // Include LU-only enrollments for instructor-owned universes (no classic Course row).
-  const luEnrollments = await prisma.learningUniverseEnrollment.findMany({
-    where: { learningUniverse: { instructorId: req.user.id } },
-    include: {
-      user: { select: { id: true, firstName: true, lastName: true, email: true, avatar: true } },
-      learningUniverse: {
-        select: {
-          id: true,
-          title: true,
-          thumbnail: true,
-          status: true,
-          structuredData: true,
-        },
-      },
-      progress: true,
-    },
-    orderBy: { enrolledAt: "desc" },
-  });
-
   for (const en of luEnrollments) {
     const key = `${en.learningUniverseId}:${en.userId}`;
     if (coveredLuUserKeys.has(key)) continue;
@@ -443,9 +501,10 @@ export async function getInstructorStudents(req: AuthRequest, res: Response) {
       };
     }
 
-    const luProgress = await getCanonicalLuProgressForUser(en.userId, en.learningUniverseId);
-    const progress = luProgress?.percentComplete ?? en.progress?.percentComplete ?? 0;
-    const isCompleted = luProgress?.isCompleted ?? en.isCompleted ?? progress === 100;
+    const progress = en.progress?.percentComplete ?? 0;
+    const isCompleted = en.isCompleted || progress === 100;
+    const completedLessons = en.progress?.lessonProgress.filter((lp) => lp.completed).length ?? 0;
+    const totalLessons = luLessonCountMap.get(en.learningUniverseId) ?? 0;
 
     groupedData[groupKey].students.push({
       id: en.user.id,
@@ -455,10 +514,10 @@ export async function getInstructorStudents(req: AuthRequest, res: Response) {
       enrolledAt: en.enrolledAt,
       progress,
       isCompleted,
-      completedLessons: luProgress?.completedLessons ?? null,
-      totalLessons: luProgress?.totalLessons ?? null,
-      lastAccessed: luProgress?.lastAccessed ?? en.progress?.lastAccessed ?? null,
-      hasCertificate: luProgress?.hasActiveCertificate ?? false,
+      completedLessons,
+      totalLessons,
+      lastAccessed: en.progress?.lastAccessed ?? null,
+      hasCertificate: activeCertKeys.has(`${en.userId}:${en.learningUniverseId}`),
       learningUniverseId: en.learningUniverseId,
       progressSource: "learning_universe",
       enrollmentSource: "learning_universe",

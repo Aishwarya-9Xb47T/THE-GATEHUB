@@ -380,8 +380,8 @@ export function AICourseArchitectPage() {
       }
       if (clamped === 11 && !blueprintApproved) {
         toast({
-          title: "Approval required",
-          description: "Approve the curriculum blueprint before generating.",
+          title: "Confirm Blueprint First",
+          description: "Please check 'I approve this curriculum blueprint' above before generating.",
           variant: "destructive",
         });
         setStep(10);
@@ -464,7 +464,11 @@ export function AICourseArchitectPage() {
     }
     if (step === 10) {
       if (!blueprintApproved) {
-        toast({ title: "Approval required", description: "Check the approval box to continue.", variant: "destructive" });
+        toast({
+          title: "Confirm Blueprint First",
+          description: "Please check 'I approve this curriculum blueprint' above to continue.",
+          variant: "destructive",
+        });
         return;
       }
       const structureFailed = curriculumValidation && !curriculumValidation.passed;

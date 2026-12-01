@@ -43,6 +43,8 @@ export function InstructorStudents() {
       if (res.error) throw new Error(res.error);
       return res.data!;
     },
+    staleTime: 60 * 1000,
+    placeholderData: (prev) => prev,
   });
 
   const courseGroups = data?.courses ?? [];

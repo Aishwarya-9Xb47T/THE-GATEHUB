@@ -1,4 +1,4 @@
-﻿import { Response } from "express";
+import { Response } from "express";
 import { z } from "zod";
 import { prisma } from "../utils/prisma.js";
 import { AuthRequest } from "../middlewares/auth.js";
@@ -30,6 +30,10 @@ export async function getProfile(req: AuthRequest, res: Response) {
       createdAt: true,
       emailVerified: true,
       pendingEmail: true,
+      instructorApprovalStatus: true,
+      instructorApprovedAt: true,
+      instructorApprovalNotes: true,
+      instructorRejectionReason: true,
     },
   });
 

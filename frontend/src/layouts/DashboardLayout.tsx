@@ -1,6 +1,14 @@
 import { useLayoutEffect, useRef, Suspense } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { DashboardContentSkeleton } from "@/components/layout/ContentAreaSkeleton";
-import { prefetchPptLibraryRoute, prefetchCoursesRoute, prefetchStudentMyCoursesRoute, prefetchInstructorCoursesRoute, prefetchAdminApprovalsRoute } from "@/lib/routePrefetch";
+import {
+  prefetchDashboardRoute,
+  prefetchPptLibraryRoute,
+  prefetchCoursesRoute,
+  prefetchStudentMyCoursesRoute,
+  prefetchInstructorCoursesRoute,
+  prefetchAdminApprovalsRoute,
+} from "@/lib/routePrefetch";
 import { Outlet, NavLink, useNavigate, useLocation } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -58,6 +66,7 @@ interface DashboardLayoutProps {
 export function DashboardLayout({ role: propRole }: DashboardLayoutProps) {
   const navigate = useNavigate();
   const location = useLocation();
+  const queryClient = useQueryClient();
   const { user, logout } = useUserStore();
   const toast = useToastStore((s) => s.add);
   const {
@@ -282,6 +291,8 @@ export function DashboardLayout({ role: propRole }: DashboardLayoutProps) {
                           isActive ? "bg-primary/10 text-primary" : "text-muted-foreground hover:bg-secondary/50 hover:text-foreground"
                         )
                       }
+                      onMouseEnter={() => prefetchDashboardRoute(to, queryClient)}
+                      onFocus={() => prefetchDashboardRoute(to, queryClient)}
                       onClick={closeSidebarOnNavigate}
                     >
                       <Icon className="h-5 w-5 shrink-0" />
