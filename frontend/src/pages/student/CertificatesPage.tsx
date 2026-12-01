@@ -16,6 +16,7 @@ import {
 import { useState } from "react";
 import { useToastStore } from "@/store/toastStore";
 import { Link } from "react-router-dom";
+import { CourseCardBanner } from "@/components/common/CourseCardBanner";
 
 interface CertificateItem {
   type: "course" | "learning_universe";
@@ -23,6 +24,7 @@ interface CertificateItem {
   contentId: string;
   title: string;
   thumbnail?: string | null;
+  bannerUrl?: string | null;
   studentName?: string;
   instructorName?: string;
   issuedAt: string;
@@ -165,27 +167,26 @@ export function CertificatesPage() {
               key={`${cert.type}-${cert.id}`}
               className="group overflow-hidden border-border/40 hover:border-primary/40 hover:shadow-xl hover:shadow-primary/5 transition-all duration-300 flex flex-col backdrop-blur-sm bg-card/80"
             >
-              <div className="aspect-[16/10] relative overflow-hidden flex items-center justify-center bg-gradient-to-br from-slate-900 to-slate-800">
-                <img
-                  src={
-                    cert.thumbnail ||
-                    "https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=800&auto=format&fit=crop&q=60"
-                  }
-                  className="max-h-full max-w-full object-contain transition-transform duration-700 group-hover:scale-110 opacity-90 group-hover:opacity-100"
-                  alt={cert.title}
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/30 to-transparent" />
-                <div className="absolute bottom-4 left-4 right-4">
+              <CourseCardBanner
+                bannerUrl={cert.bannerUrl}
+                thumbnailUrl={cert.thumbnail}
+                alt={cert.title}
+                placeholderSeed={cert.title}
+                zoomOnHover
+                className="aspect-[16/10]"
+              >
+                <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/30 to-transparent pointer-events-none" />
+                <div className="absolute bottom-4 left-4 right-4 z-10">
                   <div className="flex items-center gap-2 text-white/90 text-xs font-bold uppercase tracking-widest mb-1">
                     <Calendar className="w-3 h-3" />
                     Issued {new Date(cert.issuedAt).toLocaleDateString(undefined, { year: "numeric", month: "short" })}
                   </div>
                   <h3 className="text-white font-bold text-lg leading-tight line-clamp-2">{cert.title}</h3>
                 </div>
-                <div className="absolute top-4 right-4 w-12 h-12 rounded-full bg-gradient-to-br from-yellow-400 to-amber-600 flex items-center justify-center text-white shadow-lg border border-white/20">
+                <div className="absolute top-4 right-4 z-10 w-12 h-12 rounded-full bg-gradient-to-br from-yellow-400 to-amber-600 flex items-center justify-center text-white shadow-lg border border-white/20">
                   <Trophy className="w-6 h-6" />
                 </div>
-              </div>
+              </CourseCardBanner>
               <CardContent className="p-5 flex-1 flex flex-col justify-between gap-4">
                 <div className="space-y-2">
                   {cert.studentName && (

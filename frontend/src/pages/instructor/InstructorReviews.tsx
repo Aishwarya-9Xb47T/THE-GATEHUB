@@ -5,6 +5,7 @@ import { api } from "@/lib/api";
 import { Card, CardContent } from "@/components/ui/card";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
+import { CourseCardBanner } from "@/components/common/CourseCardBanner";
 
 interface Review {
   id: string;
@@ -22,6 +23,7 @@ interface Review {
     id: string;
     title: string;
     thumbnail?: string | null;
+    bannerUrl?: string | null;
     status: string;
     averageRating: number;
     reviewCount: number;
@@ -32,6 +34,7 @@ interface CourseReviewGroup {
   courseId: string;
   courseTitle: string;
   courseThumbnail?: string | null;
+  courseBannerUrl?: string | null;
   courseStatus: string;
   courseRating: number;
   courseReviewCount: number;
@@ -61,6 +64,7 @@ export function InstructorReviews() {
         courseId: review.course.id,
         courseTitle: review.course.title,
         courseThumbnail: review.course.thumbnail,
+        courseBannerUrl: review.course.bannerUrl,
         courseStatus: review.course.status,
         courseRating: review.course.averageRating,
         courseReviewCount: review.course.reviewCount,
@@ -106,19 +110,15 @@ export function InstructorReviews() {
               <Card className="border-border/40 shadow-md overflow-hidden bg-card/50 backdrop-blur-sm">
                 <div className="flex flex-col md:flex-row">
                   {/* Course Thumbnail */}
-                  <div className="h-32 md:h-auto md:w-48 bg-gray-100 flex items-center justify-center relative overflow-hidden">
-                    <img
-                      src={group.courseThumbnail || "https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=800&auto=format&fit=crop&q=60"}
-                      alt={group.courseTitle}
-                      className="max-h-full max-w-full object-contain"
-                      onError={(e) => {
-                        (e.target as HTMLImageElement).src = "https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=800&auto=format&fit=crop&q=60";
-                      }}
-                    />
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
-                    
+                  <CourseCardBanner
+                    bannerUrl={group.courseBannerUrl}
+                    thumbnailUrl={group.courseThumbnail}
+                    alt={group.courseTitle}
+                    placeholderSeed={group.courseTitle}
+                    className="h-32 md:h-auto md:w-48 shrink-0 !aspect-auto"
+                  >
                     {/* Status Badge */}
-                    <div className="absolute top-3 right-3">
+                    <div className="absolute top-3 right-3 z-10">
                       <span className={cn(
                         "inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold border backdrop-blur-sm",
                         group.courseStatus === "published" 
@@ -128,7 +128,7 @@ export function InstructorReviews() {
                         {group.courseStatus === "published" ? "Published" : "Draft"}
                       </span>
                     </div>
-                  </div>
+                  </CourseCardBanner>
 
                   {/* Course Info */}
                   <div className="flex-1 p-6">
