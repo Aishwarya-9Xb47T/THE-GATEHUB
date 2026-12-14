@@ -935,12 +935,14 @@ export function filterFeaturedHomeUniverses<T extends { structuredData: unknown 
 
 let lastEnsurePremiumPublishSync = 0;
 let cachedPremiumCourseIds: string[] | null = null;
+let cachedFeaturedHomeCourseIds: string[] | null = null;
 let cachedPremiumCourseIdsExpiresAt = 0;
 
 let isEnsurePremiumSyncRunning = false;
 
 export function invalidatePremiumCourseIdCache(): void {
   cachedPremiumCourseIds = null;
+  cachedFeaturedHomeCourseIds = null;
   cachedPremiumCourseIdsExpiresAt = 0;
   lastEnsurePremiumPublishSync = 0;
 }
@@ -1093,13 +1095,20 @@ export async function resolvePublishedPremiumCourseIds(forceRefresh = false): Pr
 
   const result = Array.from(premiumIds);
   cachedPremiumCourseIds = result;
+  cachedFeaturedHomeCourseIds = null;
   cachedPremiumCourseIdsExpiresAt = now + 600 * 1000; // 600s TTL (invalidated on publish/save)
   return result;
 }
 
 /** Course IDs flagged for homepage featured section (premium only, published LU). */
 export async function resolveFeaturedHomePremiumCourseIds(precomputedPremiumIds?: string[]): Promise<string[]> {
+  if (!precomputedPremiumIds && cachedFeaturedHomeCourseIds && Date.now() < cachedPremiumCourseIdsExpiresAt) {
+    return cachedFeaturedHomeCourseIds;
+  }
   const premiumIds = new Set(precomputedPremiumIds ?? (await resolvePublishedPremiumCourseIds()));
+  if (cachedFeaturedHomeCourseIds && Date.now() < cachedPremiumCourseIdsExpiresAt) {
+    return cachedFeaturedHomeCourseIds;
+  }
   const universes = await prisma.learningUniverse.findMany({
     where: { status: "published" },
     select: { id: true, structuredData: true },
@@ -1148,6 +1157,10 @@ export async function resolveFeaturedHomePremiumCourseIds(precomputedPremiumIds?
     }
   }
 
+  cachedFeaturedHomeCourseIds = featured;
+  if (!cachedPremiumCourseIdsExpiresAt) {
+    cachedPremiumCourseIdsExpiresAt = Date.now() + 600 * 1000;
+  }
   return featured;
 }
 

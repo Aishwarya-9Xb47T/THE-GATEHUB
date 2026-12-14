@@ -339,7 +339,7 @@ export function PublicLayout() {
         className={
           isLearnExperience
             ? "flex-1 min-h-0 flex flex-col overflow-hidden w-full"
-            : "flex-1 w-full min-w-0"
+            : "flex-1 w-full min-w-0 min-h-[calc(100vh-4rem)]"
         }
       >
         <Suspense fallback={<PublicContentSkeleton />}>
