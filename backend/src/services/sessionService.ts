@@ -1,5 +1,6 @@
 import { prisma } from "../utils/prisma.js";
 import { getClientIp } from "./auditLogService.js";
+import { appCache } from "../utils/cache.js";
 
 const SESSION_TOUCH_THROTTLE_MS = 5 * 60 * 1000;
 const sessionTouchCache = new Map<string, number>();
@@ -91,6 +92,7 @@ export async function logoutAllDevices(userId: string) {
     where: { userId, revoked: false },
     data: { revoked: true },
   });
+  appCache.invalidate(`auth:user:${userId}:`);
   return user.tokenVersion;
 }
 
@@ -99,6 +101,7 @@ export async function revokeSession(sessionId: string, userId: string) {
     where: { id: sessionId, userId },
     data: { revoked: true },
   });
+  appCache.invalidate(`auth:user:${userId}:`);
 }
 
 export async function touchSession(sessionId: string, userId: string) {

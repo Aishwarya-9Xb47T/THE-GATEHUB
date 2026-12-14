@@ -264,7 +264,7 @@ export async function list(req: AuthRequest, res: Response) {
     catalogQuery === "premium" || featuredOnly || (!isAdminRole(role) && catalogQuery !== "all");
 
   const cacheKey =
-    !role && !req.query.search
+    !isAdminRole(role) && !req.query.search
       ? `courses:catalog:${featuredQuery || "none"}:${catalogQuery || "none"}:${req.query.category || "all"}:${req.query.categoryId || "all"}:${req.query.subcategory || "all"}:${req.query.difficulty || "all"}:${req.query.price || "all"}:${limit}`
       : null;
 

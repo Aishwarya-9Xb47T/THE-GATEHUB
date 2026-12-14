@@ -494,16 +494,34 @@ app.use("/api/multimodal-knowledge", multimodalKnowledgeRouter);
 app.use("/api/antigravity-v2", antigravityV2Router);
 app.use("/api/ppt-library", pptLibraryRouter);
 
-app.get("/api/health", async (_req, res) => {
+let deepHealthCache: { data: Record<string, unknown>; expiresAt: number } | null = null;
+
+app.get("/api/health", async (req, res) => {
+  // Fast liveness probe by default (<5ms) for Render/Docker healthchecks without hitting external B2 storage
+  if (req.query.deep !== "1") {
+    res.setHeader("Cache-Control", "no-store");
+    return res.json({
+      status: "ok",
+      uptime: Math.floor(process.uptime()),
+      timestamp: new Date().toISOString(),
+    });
+  }
+
+  if (deepHealthCache && Date.now() < deepHealthCache.expiresAt) {
+    return res.json(deepHealthCache.data);
+  }
+
   try {
     const { prisma } = await import("./utils/prisma.js");
-    await prisma.$queryRaw`SELECT 1`;
-    const storage = await pingB2Storage();
+    const [, storage] = await Promise.all([
+      prisma.$queryRaw`SELECT 1`,
+      pingB2Storage(),
+    ]);
     const { ensureLatexBinOnPath } = await import("./services/latexCompileService.js");
     const { describeClassroomRenderer } = await import("./services/classroomStudio/presentationRenderService.js");
     const pdflatexPath = ensureLatexBinOnPath();
     const classroom = describeClassroomRenderer();
-    res.json({
+    const payload = {
       status: "ok",
       database: "connected",
       storage,
@@ -519,7 +537,9 @@ app.get("/api/health", async (_req, res) => {
         ready: classroom.renderer === "libreoffice-pdf",
       },
       timestamp: new Date().toISOString(),
-    });
+    };
+    deepHealthCache = { data: payload, expiresAt: Date.now() + 30_000 };
+    res.json(payload);
   } catch {
     res.status(503).json({
       status: "degraded",

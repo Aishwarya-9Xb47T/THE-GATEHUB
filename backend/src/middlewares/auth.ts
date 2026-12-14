@@ -5,6 +5,11 @@ import { AppError } from "./errorHandler.js";
 import { Role, isAdminRole, isSuperAdminRole, isValidRole, ROLES } from "../utils/roles.js";
 import { touchSession, ensureSessionForUser } from "../services/sessionService.js";
 import { JWT_SECRET } from "../config/jwt.js";
+import { appCache } from "../utils/cache.js";
+
+export function invalidateAuthCache(userId: string) {
+  appCache.invalidate(`auth:user:${userId}:`);
+}
 
 export type { Role };
 
@@ -75,31 +80,47 @@ export async function authenticate(req: Request, _res: Response, next: NextFunct
 
   try {
     const decoded = jwt.verify(token, JWT_SECRET) as JwtPayload;
-    const user = await loadUser(decoded.userId);
-
-    if (!user || user.suspended || user.deletedAt) {
-      return next(new AppError(401, "Invalid or suspended account"));
-    }
-
-    if (decoded.role !== user.role) {
-      return next(new AppError(401, "Token role mismatch — please log in again"));
-    }
-
     const tokenVersion = decoded.tokenVersion ?? 0;
-    if (tokenVersion !== user.tokenVersion) {
-      return next(new AppError(401, "Session expired — please log in again"));
+    const cacheKey = `auth:user:${decoded.userId}:${tokenVersion}:${decoded.sessionId || "nosess"}`;
+    const cachedUser = appCache.get<NonNullable<Awaited<ReturnType<typeof loadUser>>>>(cacheKey);
+
+    let user: Awaited<ReturnType<typeof loadUser>> | null = cachedUser ?? null;
+
+    if (!user) {
+      const [loadedUser, session] = await Promise.all([
+        loadUser(decoded.userId),
+        decoded.sessionId
+          ? prisma.userSession.findFirst({
+              where: { id: decoded.sessionId, userId: decoded.userId, revoked: false },
+              select: { id: true },
+            })
+          : Promise.resolve({ id: "legacy" }),
+      ]);
+
+      if (!loadedUser || loadedUser.suspended || loadedUser.deletedAt) {
+        return next(new AppError(401, "Invalid or suspended account"));
+      }
+
+      if (decoded.role !== loadedUser.role) {
+        return next(new AppError(401, "Token role mismatch — please log in again"));
+      }
+
+      if (tokenVersion !== loadedUser.tokenVersion) {
+        return next(new AppError(401, "Session expired — please log in again"));
+      }
+
+      if (decoded.sessionId && !session) {
+        return next(new AppError(401, "Session revoked — please log in again"));
+      }
+
+      user = loadedUser;
+      appCache.set(cacheKey, user, 10);
     }
 
     if (decoded.sessionId) {
-      const session = await prisma.userSession.findFirst({
-        where: { id: decoded.sessionId, userId: user.id, revoked: false },
-      });
-      if (!session) {
-        return next(new AppError(401, "Session revoked — please log in again"));
-      }
-      await touchSession(decoded.sessionId, user.id);
+      void touchSession(decoded.sessionId, user.id);
     } else {
-      await ensureSessionForUser(user.id, user.tokenVersion, authReq);
+      void ensureSessionForUser(user.id, user.tokenVersion, authReq);
     }
 
     attachUser(authReq, user, decoded.sessionId);
