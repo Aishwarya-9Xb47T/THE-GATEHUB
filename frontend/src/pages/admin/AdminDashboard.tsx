@@ -49,6 +49,8 @@ export function AdminDashboard() {
       if (res.error) throw new Error(res.error);
       return res.data!;
     },
+    staleTime: 30_000,
+    placeholderData: (prev) => prev,
     refetchInterval: 60_000,
   });
 

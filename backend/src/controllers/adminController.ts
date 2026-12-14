@@ -3,7 +3,7 @@ import { z } from "zod";
 import bcrypt from "bcryptjs";
 import { prisma } from "../utils/prisma.js";
 import { appCache } from "../utils/cache.js";
-import { AuthRequest } from "../middlewares/auth.js";
+import { AuthRequest, invalidateAuthCache } from "../middlewares/auth.js";
 import { AppError } from "../middlewares/errorHandler.js";
 import { isSuperAdminRole, ROLES } from "../utils/roles.js";
 import { logAuditEvent, AUDIT_ACTIONS, getClientIp } from "../services/auditLogService.js";
@@ -292,6 +292,7 @@ export async function updateUser(req: AuthRequest, res: Response) {
     data,
     select: { id: true, email: true, firstName: true, lastName: true, role: true, suspended: true },
   });
+  invalidateAuthCache(id);
 
   if (data.suspended !== undefined && req.user) {
     await logAuditEvent({
@@ -334,6 +335,7 @@ export async function deleteUser(req: AuthRequest, res: Response) {
   if (existing.role === ROLES.SUPER_ADMIN) throw new AppError(403, "Cannot delete super admin");
 
   await prisma.user.update({ where: { id }, data: { deletedAt: new Date(), suspended: true } });
+  invalidateAuthCache(id);
 
   if (req.user) {
     await logAuditEvent({
@@ -1285,6 +1287,7 @@ export async function updateAdmin(req: AuthRequest, res: Response) {
     data: body,
     select: { id: true, email: true, firstName: true, lastName: true, role: true, suspended: true },
   });
+  invalidateAuthCache(id);
 
   if (req.user) {
     let action: string = AUDIT_ACTIONS.ADMIN_ENABLED;
@@ -1313,6 +1316,7 @@ export async function removeAdmin(req: AuthRequest, res: Response) {
     data: { role: ROLES.STUDENT },
     select: { id: true, email: true, role: true },
   });
+  invalidateAuthCache(id);
 
   if (req.user) {
     await logAuditEvent({

@@ -642,6 +642,9 @@ export async function logout(
   if (sessionId) {
     const { revokeSession } = await import("./sessionService.js");
     await revokeSession(sessionId, userId);
+  } else {
+    const { invalidateAuthCache } = await import("../middlewares/auth.js");
+    invalidateAuthCache(userId);
   }
   await logSecurityEvent({
     action: SECURITY_ACTIONS.LOGOUT,
