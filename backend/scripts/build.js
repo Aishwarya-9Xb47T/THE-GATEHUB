@@ -56,6 +56,14 @@ if (fs.existsSync(harnessSrc)) {
   console.log("[BUILD] Copied pptxRenderHarness.html");
 }
 
+const certTemplateSrc = path.join("src", "templates", "certificateTemplate.html");
+const certTemplateDestDir = path.join("dist", "templates");
+if (fs.existsSync(certTemplateSrc)) {
+  fs.mkdirSync(certTemplateDestDir, { recursive: true });
+  fs.copyFileSync(certTemplateSrc, path.join(certTemplateDestDir, "certificateTemplate.html"));
+  console.log("[BUILD] Copied certificateTemplate.html");
+}
+
 const bannersSrcDir = path.join("src", "assets", "banners", "categories");
 const bannersDestDir = path.join("dist", "assets", "banners", "categories");
 const uploadsDestDir = path.join("uploads", "banners", "categories");

@@ -2,6 +2,7 @@ import puppeteer from "puppeteer-core";
 import fs from "fs/promises";
 import { existsSync } from "fs";
 import path from "path";
+import { fileURLToPath } from "url";
 import { v4 as uuidv4 } from "uuid";
 import QRCode from "qrcode";
 import { getPlatformSettings } from "./platformSettingsService.js";
@@ -171,6 +172,21 @@ function injectQrCode(html: string, qrDataUri: string): string {
   return html.replace("</body>", `${qrBlock}</body>`);
 }
 
+function resolveCertificateTemplatePath(): string {
+  const __dirname = path.dirname(fileURLToPath(import.meta.url));
+  const candidates = [
+    path.resolve(__dirname, "..", "templates", "certificateTemplate.html"),
+    path.join(process.cwd(), "dist", "templates", "certificateTemplate.html"),
+    path.join(process.cwd(), "src", "templates", "certificateTemplate.html"),
+    path.join(process.cwd(), "backend", "dist", "templates", "certificateTemplate.html"),
+    path.join(process.cwd(), "backend", "src", "templates", "certificateTemplate.html"),
+  ];
+  for (const p of candidates) {
+    if (existsSync(p)) return p;
+  }
+  throw new Error(`Certificate template not found. Checked: ${candidates.join(", ")}`);
+}
+
 /** Build certificate HTML — used for PDF generation AND admin live preview */
 export async function buildCertificateHtml(
   data: Omit<CertificateData, "certificateId">,
@@ -182,7 +198,7 @@ export async function buildCertificateHtml(
   const certificateId = options?.certificateId
     ?? (options?.previewMode ? `${prefix}-PREVIEW` : generateCertificateId(prefix));
 
-  const templatePath = path.join(process.cwd(), "src", "templates", "certificateTemplate.html");
+  const templatePath = resolveCertificateTemplatePath();
   let html = await fs.readFile(templatePath, "utf-8");
 
   const logoSrc =
@@ -294,6 +310,7 @@ function resolveChromePath(): string {
     process.platform === "win32" ? "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe" : undefined,
     process.platform === "win32" ? "C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe" : undefined,
     process.platform === "darwin" ? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" : undefined,
+    process.platform === "linux" ? "/usr/bin/chromium" : undefined,
     process.platform === "linux" ? "/usr/bin/google-chrome" : undefined,
     process.platform === "linux" ? "/usr/bin/chromium-browser" : undefined,
   ].filter((p): p is string => !!p);
