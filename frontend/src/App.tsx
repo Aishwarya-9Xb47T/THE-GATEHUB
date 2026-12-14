@@ -3,12 +3,10 @@ import { Routes, Route, Navigate, useLocation, Outlet, useParams } from "react-r
 import { useUserStore, isSuperAdminRole, getHomeRoute } from "@/store/userStore";
 import { Toaster } from "@/components/ui/toaster";
 import { useThemeStore } from "@/store/themeStore";
-import { bootstrapAssessmentPlatform } from "@/assessment-platform/bootstrap";
 import { bootstrapAssessmentFeatureFlags } from "@/lib/assessment/featureFlags";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { AssessmentStudioMigrationRedirect } from "@/components/assessment-hub/AssessmentStudioMigrationRedirect";
 
-bootstrapAssessmentPlatform();
 bootstrapAssessmentFeatureFlags();
 import { Loader2 } from "lucide-react";
 
@@ -99,10 +97,25 @@ function PublicRoute({ children }: { children: React.ReactNode }) {
 export default function App() {
   const { theme } = useThemeStore();
   const { fetchUser } = useUserStore();
+  const location = useLocation();
 
   useEffect(() => {
     void fetchUser();
   }, [fetchUser]);
+
+  // Lazily bootstrap heavy assessment renderers only when visiting assessment/quiz/classroom routes
+  useEffect(() => {
+    const p = location.pathname;
+    if (
+      p.includes("quiz") ||
+      p.includes("assessment") ||
+      p.includes("classroom") ||
+      p.includes("/live") ||
+      p.includes("/learn")
+    ) {
+      void import("@/assessment-platform/bootstrap").then((m) => m.bootstrapAssessmentPlatform());
+    }
+  }, [location.pathname]);
 
   useEffect(() => {
     const root = window.document.documentElement;

@@ -1,7 +1,7 @@
 /** Instant shell while the landing page chunk loads — never a blank screen. */
 export function LandingRouteFallback() {
   return (
-    <div className="landing-page bg-background text-foreground">
+    <div className="landing-page min-h-screen bg-background text-foreground">
       <main className="landing-main">
         <section className="landing-hero relative">
           <div className="landing-hero__glow" aria-hidden />

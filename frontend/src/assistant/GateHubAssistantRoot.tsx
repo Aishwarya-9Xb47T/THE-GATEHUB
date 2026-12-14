@@ -1,11 +1,15 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useLocation } from "react-router-dom";
 import { cn } from "@/lib/utils";
 import { isLandingPath } from "@/lib/navigation";
 import { isMobileViewport } from "./assistantPlacementRules";
 import { useGateHubAssistant } from "./gateHubAssistantContext";
-import { GateHubAssistantLauncher, GateHubAssistantPanel } from "./GateHubAssistantPanel";
+import { GateHubAssistantLauncher } from "./GateHubAssistantLauncher";
+
+const GateHubAssistantPanel = lazy(() =>
+  import("./GateHubAssistantPanel").then((m) => ({ default: m.GateHubAssistantPanel }))
+);
 
 /**
  * Landing page → floating FAB + floating chat.
@@ -52,7 +56,9 @@ export function GateHubAssistantRoot() {
             isMobile && "gatehub-assistant-slideover--sheet"
           )}
         >
-          <GateHubAssistantPanel />
+          <Suspense fallback={null}>
+            <GateHubAssistantPanel />
+          </Suspense>
         </div>
       </div>,
       document.body
@@ -69,7 +75,9 @@ export function GateHubAssistantRoot() {
       )}
     >
       {isOpen ? (
-        <GateHubAssistantPanel />
+        <Suspense fallback={null}>
+          <GateHubAssistantPanel />
+        </Suspense>
       ) : (
         <GateHubAssistantLauncher variant="landing" compact={isMobile} />
       )}

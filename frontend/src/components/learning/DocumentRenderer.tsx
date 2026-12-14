@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { AlertTriangle, Download, ExternalLink } from "lucide-react";
+import "katex/dist/katex.min.css";
 import { BlockMath, InlineMath } from "react-katex";
 import { cn } from "@/lib/utils";
 import { MarkdownContent } from "./MarkdownContent";

@@ -1,7 +1,6 @@
 @import './styles/tokens.css';
 @import './styles/theme-bridge.css';
 @import './styles/design-system.css';
-@import 'katex/dist/katex.min.css';
 @import './styles/app-layout.css';
 @import './styles/floating-ui.css';
 @import './styles/help-center.css';
